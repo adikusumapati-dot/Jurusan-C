@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemilih Jurusan Kuliah</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --text: #1d2433; --muted: #667085;
+    --accent: #3b5bdb; --accent-soft: #e7ecff; --line: #e3e6ee; --ok: #1f9d55; --bad: #d64545;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.5; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 18px; margin-bottom: 16px; }
+  .progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .q-no { color: var(--muted); font-size: .85rem; margin-bottom: 6px; }
+  .q-text { font-size: 1.15rem; font-weight: 600; margin-bottom: 16px; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .scale button { padding: 14px 0; font-size: 1.1rem; font-weight: 600; }
+  .scale-label { display: flex; justify-content: space-between; color: var(--muted);
+                 font-size: .8rem; margin-top: 6px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+           border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); background: var(--accent-soft); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 10px;
+               border: 1px solid var(--line); }
+  .rank { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center;
+          padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rank:last-child { border-bottom: 0; }
+  .rank .no { font-weight: 700; color: var(--accent); }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; margin-top: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .rank.top .name { font-weight: 700; }
+  .stat { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+  .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 8px;
+         border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: .95rem; }
+  .msg.ok { background: #e6f6ec; color: #14683a; }
+  .msg.bad { background: #fdeaea; color: #8f2a2a; }
+  .hidden { display: none; }
+  code { background: var(--accent-soft); padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+  details summary { cursor: pointer; font-weight: 600; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pemilih Jurusan Kuliah</h1>
+  <p class="sub">Bingung pilih jurusan? Jawab beberapa pertanyaan singkat, lalu lihat rekomendasinya.</p>
+
+  <div id="loading" class="card">Memuat program C (WebAssembly)...</div>
+  <div id="error" class="card hidden"></div>
+
+  <!-- Layar 1: pertanyaan -->
+  <section id="layarTanya" class="card hidden">
+    <div class="progress"><div id="bar"></div></div>
+    <div class="q-no" id="qNo"></div>
+    <div class="q-text" id="qText"></div>
+    <div class="scale" id="scale"></div>
+    <div class="scale-label"><span>Tidak sama sekali</span><span>Sangat setuju</span></div>
+    <div class="row" style="margin-top:16px">
+      <button id="btnKembali">&larr; Kembali</button>
+    </div>
+  </section>
+
+  <!-- Layar 2: hasil -->
+  <section id="layarHasil" class="hidden">
+    <div class="card">
+      <span class="tag">BUBBLE SORT</span>
+      <h2>Rekomendasi jurusan untukmu</h2>
+      <div id="daftar"></div>
+      <div class="stat" id="statSort"></div>
+    </div>
+
+    <div class="card">
+      <span class="tag">LINEAR SEARCH</span>
+      <h2>Cari jurusan tertentu</h2>
+      <div class="row">
+        <input id="inputCari" list="listJurusan" placeholder="Contoh: Hukum" autocomplete="off">
+        <button id="btnCari" class="primary">Cari</button>
+      </div>
+      <datalist id="listJurusan"></datalist>
+      <div id="hasilCari" class="msg hidden"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Bagian mana yang bubble sort dan linear search?</summary>
+        <p>Semua logika ada di file <code>src/jurusan.c</code> (bahasa C), dijalankan di browser lewat WebAssembly.</p>
+        <p><b>Bubble sort</b> &rarr; fungsi <code>bubbleSort()</code>. Dua elemen bersebelahan dibandingkan lalu ditukar jika urutannya salah, diulang sampai semua urut. Dipakai untuk meranking skor jurusan. Kompleksitas O(n&sup2;).</p>
+        <p><b>Linear search</b> &rarr; fungsi <code>linearSearch()</code>. Elemen diperiksa satu per satu dari awal sampai nama cocok. Dipakai untuk mencari jurusan pada kolom di atas. Kompleksitas O(n).</p>
+      </details>
+    </div>
+
+    <button id="btnUlang">Ulangi tes</button>
+  </section>
+
+  <footer>Hasil hanya sebagai referensi awal, bukan keputusan akhir. Diskusikan juga dengan guru BK dan orang tua.</footer>
+</main>
+
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  let c, mem;
+
+  // ---------- Muat program C (WebAssembly) ----------
+  try {
+    let result;
+    try {
+      result = await WebAssembly.instantiateStreaming(fetch("jurusan.wasm"));
+    } catch (e) {
+      const buf = await (await fetch("jurusan.wasm")).arrayBuffer();
+      result = await WebAssembly.instantiate(buf);
+    }
+    c = result.instance.exports;
+    mem = c.memory;
+  } catch (e) {
+    $("loading").classList.add("hidden");
+    const err = $("error");
+    err.classList.remove("hidden");
+    err.textContent = "Gagal memuat jurusan.wasm. Jalankan lewat server (Live Server / Vercel), bukan dengan membuka file langsung. " + e.message;
+    return;
+  }
+
+  // ---------- Pembantu baca/tulis teks di memori WebAssembly ----------
+  function bacaTeks(ptr) {
+    const bytes = new Uint8Array(mem.buffer);
+    let end = ptr;
+    while (bytes[end] !== 0) end++;
+    return new TextDecoder().decode(bytes.subarray(ptr, end));
+  }
+  function tulisTeks(ptr, teks, maks) {
+    const enc = new TextEncoder().encode(teks).subarray(0, maks - 1);
+    const bytes = new Uint8Array(mem.buffer);
+    bytes.set(enc, ptr);
+    bytes[ptr + enc.length] = 0;
+  }
+
+  // ---------- Data dari program C ----------
+  const JML_Q = c.jumlah_pertanyaan();
+  const JML_J = c.jumlah_jurusan();
+  const jawaban = new Array(JML_Q).fill(0);
+  let no = 0;
+
+  $("loading").classList.add("hidden");
+  $("layarTanya").classList.remove("hidden");
+
+  // tombol skala 1-5
+  for (let n = 1; n <= 5; n++) {
+    const b = document.createElement("button");
+    b.textContent = n;
+    b.addEventListener("click", () => pilih(n));
+    $("scale").appendChild(b);
+  }
+
+  function tampilTanya() {
+    $("qNo").textContent = "Pertanyaan " + (no + 1) + " dari " + JML_Q;
+    $("qText").textContent = bacaTeks(c.teks_pertanyaan(no));
+    $("bar").style.width = (no / JML_Q * 100) + "%";
+    $("btnKembali").style.visibility = no === 0 ? "hidden" : "visible";
+  }
+
+  function pilih(n) {
+    jawaban[no] = n;
+    if (no < JML_Q - 1) { no++; tampilTanya(); }
+    else { tampilHasil(); }
+  }
+
+  $("btnKembali").addEventListener("click", () => { if (no > 0) { no--; tampilTanya(); } });
+
+  // ---------- Hasil ----------
+  function tampilHasil() {
+    c.mulai_ulang();
+    for (let q = 0; q < JML_Q; q++) c.jawab(q, jawaban[q]);
+    c.hitung();                      // <- BUBBLE SORT dijalankan di program C
+
+    const daftar = $("daftar");
+    daftar.textContent = "";
+    const skorMax = Math.max(1, c.skor_peringkat(0));
+    const dl = $("listJurusan");
+    dl.textContent = "";
+
+    for (let i = 0; i < JML_J; i++) {
+      const nama = bacaTeks(c.nama_peringkat(i));
+      const skor = c.skor_peringkat(i);
+
+      const row = document.createElement("div");
+      row.className = "rank" + (i < 3 ? " top" : "");
+      const noEl = document.createElement("div");
+      noEl.className = "no"; noEl.textContent = i + 1;
+      const mid = document.createElement("div");
+      const nm = document.createElement("div");
+      nm.className = "name"; nm.textContent = nama;
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const fill = document.createElement("div");
+      fill.style.width = (skor / skorMax * 100) + "%";
+      bar.appendChild(fill);
+      mid.append(nm, bar);
+      const sk = document.createElement("div");
+      sk.textContent = skor;
+      row.append(noEl, mid, sk);
+      daftar.appendChild(row);
+
+      const opt = document.createElement("option");
+      opt.value = nama;
+      dl.appendChild(opt);
+    }
+
+    $("statSort").textContent = "Bubble sort melakukan " + c.banding_sort() +
+      " perbandingan dan " + c.tukar_sort() + " penukaran untuk " + JML_J + " jurusan.";
+    $("hasilCari").classList.add("hidden");
+    $("inputCari").value = "";
+    $("layarTanya").classList.add("hidden");
+    $("layarHasil").classList.remove("hidden");
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Pencarian ----------
+  function cari() {
+    const kata = $("inputCari").value.trim();
+    const box = $("hasilCari");
+    if (!kata) { box.classList.add("hidden"); return; }
+
+    tulisTeks(c.alamat_buffer(), kata, 64);
+    const peringkat = c.cari();      // <- LINEAR SEARCH dijalankan di program C
+    const langkah = c.langkah_cari();
+
+    box.classList.remove("hidden", "ok", "bad");
+    if (peringkat > 0) {
+      box.classList.add("ok");
+      box.textContent = "Ditemukan: " + bacaTeks(c.nama_peringkat(peringkat - 1)) +
+        " ada di peringkat " + peringkat + " (skor " + c.skor_peringkat(peringkat - 1) +
+        "). Linear search memeriksa " + langkah + " elemen.";
+    } else {
+      box.classList.add("bad");
+      box.textContent = "\"" + kata + "\" tidak ditemukan setelah memeriksa " + langkah + " elemen.";
+    }
+  }
+  $("btnCari").addEventListener("click", cari);
+  $("inputCari").addEventListener("keydown", (e) => { if (e.key === "Enter") cari(); });
+
+  $("btnUlang").addEventListener("click", () => {
+    no = 0; jawaban.fill(0);
+    $("layarHasil").classList.add("hidden");
+    $("layarTanya").classList.remove("hidden");
+    tampilTanya();
+  });
+
+  tampilTanya();
+})();
+</script>
+</body>
+</html>
